@@ -197,7 +197,12 @@ let connection;
 
 /* PEER ISHGA TUSHADI */
 
-peer = new Peer();
+peer = new Peer({
+    host: 'peerjs-server.herokuapp.com',
+    port: 443,
+    path: '/',
+    secure: true
+});
 
 
 peer.on("open", function(id){
@@ -206,6 +211,11 @@ peer.on("open", function(id){
 
     setStatus("🟢 Tayyor");
 
+});
+
+peer.on("error", function(error){
+    console.log("PeerJS Error:", error);
+    setStatus("❌ Ulanish xatosi");
 });
 
 
