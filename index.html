@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Phone Connect</title>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<style>
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:#101014;
+    color:white;
+}
+
+.container{
+    max-width:600px;
+    margin:auto;
+    padding:25px;
+}
+
+.card{
+    background:#1b1b22;
+    padding:22px;
+    margin-bottom:18px;
+    border-radius:20px;
+}
+
+h1{
+    text-align:center;
+}
+
+.code{
+    font-size:26px;
+    text-align:center;
+    letter-spacing:4px;
+    background:#08080b;
+    padding:15px;
+    border-radius:12px;
+    margin:15px 0;
+}
+
+input{
+    width:100%;
+    padding:14px;
+    border-radius:12px;
+    border:0;
+    margin:8px 0;
+}
+
+button{
+    width:100%;
+    padding:14px;
+    border:0;
+    border-radius:12px;
+    margin-top:8px;
+    background:#ffffff;
+    color:#111;
+    font-size:16px;
+    cursor:pointer;
+}
+
+button:active{
+    transform:scale(.98);
+}
+
+.status{
+    text-align:center;
+    padding:12px;
+    border-radius:12px;
+    background:#08080b;
+}
+
+video{
+    width:100%;
+    border-radius:15px;
+    background:black;
+    margin-top:10px;
+}
+
+.file{
+    padding:10px;
+    margin-top:8px;
+    background:#08080b;
+    border-radius:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>📱 Phone Connect</h1>
+
+<div class="card">
+
+<h3>🔑 Sizning kodingiz</h3>
+
+<div class="code" id="myCode">
+Yuklanmoqda...
+</div>
+
+<button onclick="copyCode()">
+📋 Kodni nusxalash
+</button>
+
+</div>
+
+
+<div class="card">
+
+<h3>🔗 Boshqa telefonga ulanish</h3>
+
+<input
+id="remoteCode"
+placeholder="Boshqa telefon kodini yozing">
+
+<button onclick="connect()">
+🔗 Ulanish
+</button>
+
+</div>
+
+
+<div class="card">
+
+<h3>📡 Holat</h3>
+
+<div class="status" id="status">
+Ulanmagan
+</div>
+
+</div>
+
+
+<div class="card">
+
+<h3>🖥️ Ekranni ulashish</h3>
+
+<p>
+Ekran egasi o'zi ruxsat bergandan keyingina
+ekran uzatiladi.
+</p>
+
+<button onclick="shareScreen()">
+🖥️ Ekranimni ulashish
+</button>
+
+<video
+id="remoteVideo"
+autoplay
+playsinline>
+</video>
+
+</div>
+
+
+<div class="card">
+
+<h3>📁 Fayl yuborish</h3>
+
+<input
+type="file"
+id="file">
+
+<button onclick="sendFile()">
+📤 Fayl yuborish
+</button>
+
+</div>
+
+
+<div class="card">
+
+<h3>📥 Qabul qilingan fayllar</h3>
+
+<div id="received"></div>
+
+</div>
+
+</div>
+
+
+<script>
+
+let peer;
+let connection;
+
+
+/* PEER ISHGA TUSHADI */
+
+peer = new Peer();
+
+
+peer.on("open", function(id){
+
+    document.getElementById("myCode").innerText = id;
+
+    setStatus("🟢 Tayyor");
+
+});
+
+
+/* BOSHQA TELEFON ULANISHI */
+
+peer.on("connection", function(conn){
+
+    let allow = confirm(
+        "📱 Boshqa telefon sizga ulanmoqchi.\n\n" +
+        "Ulanishga ruxsat berasizmi?"
+    );
+
+    if(!allow){
+
+        conn.close();
+
+        alert("Ulanish rad etildi.");
+
+        return;
+    }
+
+    connection = conn;
+
+    setupConnection();
+
+});
+
+
+/* ULANISH */
+
+function connect(){
+
+    let id =
+        document
+        .getElementById("remoteCode")
+        .value
+        .trim();
+
+    if(!id){
+
+        alert("Kod kiriting!");
+
+        return;
+    }
+
+    connection = peer.connect(id);
+
+    setupConnection();
+
+}
+
+
+/* CONNECTION */
+
+function setupConnection(){
+
+    connection.on("open", function(){
+
+        setStatus("🟢 Telefonlar ulandi");
+
+    });
+
+
+    connection.on("data", function(data){
+
+        /* EKRAN */
+
+        if(data.type === "screen-request"){
+
+            let allow = confirm(
+                "🖥️ Bu telefon ekranini sizga " +
+                "ko'rsatmoqchi.\n\n" +
+                "Ruxsat berasizmi?"
+            );
+
+            if(!allow){
+
+                connection.send({
+                    type:"screen-denied"
+                });
+
+                return;
+            }
+
+            connection.send({
+                type:"screen-approved"
+            });
+
+        }
+
+
+        /* EKRAN RAD ETILDI */
+
+        if(data.type === "screen-denied"){
+
+            alert(
+                "❌ Ekran ulashish rad etildi."
+            );
+
+        }
+
+
+        /* EKRAN TASDIQLANDI */
+
+        if(data.type === "screen-approved"){
+
+            startScreenCapture();
+
+        }
+
+
+        /* FAYL */
+
+        if(data.type === "file"){
+
+            receiveFile(data);
+
+        }
+
+    });
+
+}
+
+
+/* EKRAN ULASHISHNI SO'RASH */
+
+function shareScreen(){
+
+    if(!connection || !connection.open){
+
+        alert(
+            "Avval boshqa telefon bilan ulanishingiz kerak."
+        );
+
+        return;
+    }
+
+    connection.send({
+        type:"screen-request"
+    });
+
+    setStatus(
+        "⏳ Ekran uchun ruxsat kutilmoqda..."
+    );
+
+}
+
+
+/* EKRAN CAPTURE */
+
+async function startScreenCapture(){
+
+    try{
+
+        const stream =
+            await navigator
+            .mediaDevices
+            .getDisplayMedia({
+                video:true,
+                audio:false
+            });
+
+
+        const call =
+            peer.call(
+                connection.peer,
+                stream
+            );
+
+
+        call.on("close",function(){
+
+            stream
+            .getTracks()
+            .forEach(track => track.stop());
+
+        });
+
+
+        setStatus(
+            "🖥️ Ekran ulashilmoqda"
+        );
+
+
+    }catch(error){
+
+        console.log(error);
+
+        alert(
+            "Ekran ulashish bekor qilindi."
+        );
+
+    }
+
+}
+
+
+/* KIRUVCHI VIDEO */
+
+peer.on("call",function(call){
+
+    let allow = confirm(
+        "🖥️ Boshqa telefon sizga ekranini " +
+        "ko'rsatmoqchi.\n\n" +
+        "Ko'rishga ruxsat berasizmi?"
+    );
+
+
+    if(!allow){
+
+        call.close();
+
+        return;
+    }
+
+
+    call.answer();
+
+
+    call.on("stream",function(stream){
+
+        const video =
+            document.getElementById(
+                "remoteVideo"
+            );
+
+        video.srcObject = stream;
+
+        video.play();
+
+    });
+
+
+    setStatus(
+        "👀 Boshqa telefon ekrani ko'rsatilmoqda"
+    );
+});
+
+
+/* FAYL YUBORISH */
+
+function sendFile(){
+
+    if(!connection || !connection.open){
+
+        alert(
+            "Avval telefonni ulang."
+        );
+
+        return;
+    }
+
+
+    const file =
+        document
+        .getElementById("file")
+        .files[0];
+
+
+    if(!file){
+
+        alert(
+            "Avval fayl tanlang."
+        );
+
+        return;
+    }
+
+
+    const reader =
+        new FileReader();
+
+
+    reader.onload = function(){
+
+        connection.send({
+
+            type:"file",
+
+            name:file.name,
+
+            data:reader.result
+
+        });
+
+
+        setStatus(
+            "📤 Fayl yuborildi"
+        );
+
+    };
+
+
+    reader.readAsArrayBuffer(file);
+
+}
+
+
+/* FAYL QABUL QILISH */
+
+function receiveFile(data){
+
+    const blob =
+        new Blob([data.data]);
+
+
+    const url =
+        URL.createObjectURL(blob);
+
+
+    const link =
+        document.createElement("a");
+
+
+    link.href = url;
+
+    link.download = data.name;
+
+    link.innerText =
+        "⬇️ " + data.name;
+
+
+    link.className =
+        "file";
+
+
+    link.style.display =
+        "block";
+
+
+    document
+    .getElementById("received")
+    .appendChild(link);
+
+
+    setStatus(
+        "📥 Fayl qabul qilindi"
+    );
+
+}
+
+
+/* STATUS */
+
+function setStatus(text){
+
+    document
+    .getElementById("status")
+    .innerText = text;
+
+}
+
+
+/* COPY */
+
+function copyCode(){
+
+    const code =
+        document
+        .getElementById("myCode")
+        .innerText;
+
+
+    navigator
+    .clipboard
+    .writeText(code);
+
+
+    alert(
+        "✅ Kod nusxalandi!"
+    );
+
+}
+
+</script>
+
+</body>
+</html>

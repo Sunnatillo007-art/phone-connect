@@ -1,0 +1,21 @@
+{
+  "name": "phone-connect",
+  "version": "1.0.0",
+  "description": "Two-way phone connection via WebRTC",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx http-server",
+    "peer": "peer --port 9000",
+    "docker-up": "docker-compose up -d",
+    "docker-down": "docker-compose down"
+  },
+  "keywords": ["webrtc", "peerjs", "phone", "screen-share", "file-transfer"],
+  "author": "Sunnatillo007-art",
+  "license": "MIT",
+  "dependencies": {
+    "peerjs": "^1.5.4"
+  },
+  "devDependencies": {
+    "peer": "^0.6.1"
+  }
+}
